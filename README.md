@@ -10,36 +10,42 @@ The project focuses on building backend systems for player rankings, matchmaking
 * **Elo-based Ranking System**
 
   * 8 competitive ranks
-  * Dynamic K-factor for rating adjustments
+  * K-factor that varies by rank and match result
+  * Placement matches for new players
   * Player rating updates based on match results
 
 * **Competitive Matchmaking**
 
-  * Skill-based matchmaking using player ratings
-  * Queue management
-  * Party-based matchmaking
+  * 1v1 and 2v2 queues
+  * Skill-based matchmaking using player ratings, with a search range that widens over time
+  * Two-player parties for 2v2
 
 * **Tournament System**
 
   * Tournament creation and management
-  * Automated bracket generation
+  * Automated bracket generation for single elimination, double elimination, and round robin
   * Match progression and results
 
 * **Authentication**
 
-  * Secure user authentication
-  * JWT-based authorization
-  * Protected API routes
+  * Username and password login with bcrypt-hashed passwords
+  * JWT-based sessions, checked by Express middleware on protected routes
+  * Email verification and password reset
+
+* **Friends and Online Status**
+
+  * Friend requests and friends list
+  * Online player tracking with Socket.IO
 
 * **REST API**
 
   * Node.js and Express backend
-  * Structured API endpoints for users, matches, rankings, and tournaments
+  * Structured API endpoints for users, matches, the queue, parties, friends, and tournaments
 
 * **Web Application**
 
   * React frontend
-  * Real-time competitive information
+  * Lobby, queue, match, and tournament pages that refresh by polling the API
   * Player rankings and match information
 
 ## Tech Stack
@@ -47,25 +53,30 @@ The project focuses on building backend systems for player rankings, matchmaking
 ### Frontend
 
 * React
-* TypeScript
+* JavaScript (JSX)
+* React Router
 * Vite
-* Tailwind CSS
+* CSS
+* Socket.IO client
 
 ### Backend
 
 * Node.js
 * Express
-* JavaScript / TypeScript
+* JavaScript (ES modules)
 * REST API
+* Socket.IO
+* Resend (email)
 
 ### Database
 
 * MongoDB
+* Mongoose
 
 ### Authentication
 
-* JWT
-* Clerk
+* JSON Web Tokens (`jsonwebtoken`)
+* bcrypt password hashing (`bcryptjs`)
 
 ### Deployment
 
@@ -74,17 +85,19 @@ The project focuses on building backend systems for player rankings, matchmaking
 ## Architecture
 
 ```text
-React + TypeScript
-        │
-        ▼
-     REST API
-        │
-        ▼
-Node.js + Express
-        │
-        ▼
-     MongoDB
+            React + Vite
+             │        │
+    REST API │        │ Socket.IO
+      (HTTP) │        │ (online status)
+             ▼        ▼
+         Node.js + Express
+                 │
+                 │ Mongoose
+                 ▼
+              MongoDB
 ```
+
+Socket.IO is only used to track which players are online. Everything else goes through the REST API, including matchmaking: the queue page polls over HTTP until a match is found.
 
 The backend handles core competitive systems including matchmaking, ranking calculations, tournament management, authentication, and player data.
 
