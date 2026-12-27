@@ -1,5 +1,5 @@
 import API from '../api.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import tubigLogo from '../assets/Tubig Logo.png';
 import './Register.css';
@@ -10,6 +10,7 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const [status, setStatus] = useState('verifying');
   const [error, setError] = useState('');
+  const requestedToken = useRef(null);
 
   useEffect(() => {
     if (!token) {
@@ -17,6 +18,10 @@ export default function VerifyEmail() {
       setError('Missing verification token');
       return;
     }
+
+    // The link works once, and StrictMode runs effects twice in development.
+    if (requestedToken.current === token) return;
+    requestedToken.current = token;
 
     (async () => {
       try {

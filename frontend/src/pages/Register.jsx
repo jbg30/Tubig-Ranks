@@ -23,6 +23,10 @@ export default function Register() {
       setError('Username, email, and password are required');
       return;
     }
+    if (password.length < 4) {
+      setError('Password must be at least 4 characters');
+      return;
+    }
 
     setLoading(true);
 
