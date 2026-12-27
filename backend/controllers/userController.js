@@ -82,7 +82,7 @@ export const loginUser = async (req, res) => {
 
     const user = await User.findOne({
       username: { $regex: `^${username}$`, $options: 'i' },
-    });
+    }).select('+password +email');
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
@@ -111,11 +111,12 @@ export const getUsers = async (req, res) => {
 
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const user = await User.findById(req.params.id).select('+email');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.status(200).json(user);
+    // Public endpoint: say whether an email is linked (the frontend checks this) but never the address.
+    res.status(200).json({ ...user.toObject(), email: Boolean(user.email) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -123,7 +124,8 @@ export const getUserById = async (req, res) => {
 
 export const updateUsername = async (req, res) => {
   try {
-    const { userId, newUsername } = req.body;
+    const userId = req.userId;
+    const { newUsername } = req.body;
 
     if (!newUsername) {
       return res.status(400).json({ error: 'New username is required' });
@@ -150,9 +152,10 @@ export const updateUsername = async (req, res) => {
 
 export const updatePassword = async (req, res) => {
   try {
-    const { userId, currentPassword, newPassword } = req.body;
+    const userId = req.userId;
+    const { currentPassword, newPassword } = req.body;
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select('+password');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -174,7 +177,7 @@ export const updatePassword = async (req, res) => {
 
 export const deleteAccount = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const user = await User.findById(userId);
     if (!user) {
@@ -209,7 +212,7 @@ export const deleteAccount = async (req, res) => {
 
 export const getPendingApprovals = async (req, res) => {
   try {
-    const { adminId } = req.params;
+    const adminId = req.userId;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -225,7 +228,8 @@ export const getPendingApprovals = async (req, res) => {
 
 export const approveUser = async (req, res) => {
   try {
-    const { adminId, userId } = req.body;
+    const adminId = req.userId;
+    const { userId } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -246,7 +250,8 @@ export const approveUser = async (req, res) => {
 
 export const adminResetPassword = async (req, res) => {
   try {
-    const { adminId, targetUserId, newPassword } = req.body;
+    const adminId = req.userId;
+    const { targetUserId, newPassword } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -269,13 +274,14 @@ export const adminResetPassword = async (req, res) => {
 
 export const linkEmail = async (req, res) => {
   try {
-    const { userId, email } = req.body;
+    const userId = req.userId;
+    const { email } = req.body;
 
     if (!email || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select('+email');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -340,7 +346,7 @@ export const forgotPassword = async (req, res) => {
       return res.status(400).json({ error: 'Email is required' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+email');
     // Always respond 200 regardless of whether the account exists, to avoid leaking which emails are registered.
     if (!user) {
       return res.status(200).json({ status: 'sent' });
