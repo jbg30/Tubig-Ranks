@@ -9,8 +9,8 @@ export const reportResult = async (req, res) => {
     const userId = req.userId;
     const { winningTeam } = req.body;
 
-    if (!winningTeam) {
-      return res.status(400).json({ error: 'winningTeam is required' });
+    if (winningTeam !== 'A' && winningTeam !== 'B') {
+      return res.status(400).json({ error: 'winningTeam must be A or B' });
     }
 
     const initialMatch = await Match.findById(req.params.id);
@@ -23,15 +23,20 @@ export const reportResult = async (req, res) => {
       return res.status(400).json({ error: `Match is already ${initialMatch.status}` });
     }
 
-    const isPlayerInMatch = initialMatch.players.some((p) => p.userId.toString() === userId);
-    if (!isPlayerInMatch) {
+    const reporter = initialMatch.players.find((p) => p.userId.toString() === userId);
+    if (!reporter) {
       return res.status(403).json({ error: 'You are not part of this match' });
     }
+
+    // Each team gets one report, so two teammates can't confirm their own win.
+    const teamUserIds = initialMatch.players
+      .filter((p) => p.team === reporter.team)
+      .map((p) => p.userId);
 
     // Atomic push guards against two simultaneous reports racing on a read-modify-save
     // and silently overwriting each other.
     const afterPush = await Match.findOneAndUpdate(
-      { _id: req.params.id, status: 'active', 'reports.reportedBy': { $ne: userId } },
+      { _id: req.params.id, status: 'active', 'reports.reportedBy': { $nin: teamUserIds } },
       { $push: { reports: { reportedBy: userId, winningTeam } } },
       { new: true }
     );
@@ -41,6 +46,9 @@ export const reportResult = async (req, res) => {
       const alreadyReported = current?.reports.some((r) => r.reportedBy.toString() === userId);
       if (alreadyReported) {
         return res.status(409).json({ error: 'You already reported a result for this match' });
+      }
+      if (current?.status === 'active') {
+        return res.status(409).json({ error: 'Your team already reported a result for this match' });
       }
       return res.status(200).json({ status: current?.status || 'unknown' });
     }

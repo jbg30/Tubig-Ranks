@@ -8,7 +8,7 @@ const PASSWORD = 'pass1234';
 let app;
 let userCount = 0;
 
-before(async () => { app = await startApp(); });
+before(async () => { app = await startApp('/api/users'); });
 after(async () => { await app?.stop(); });
 beforeEach(() => { app.mailbox.rejectAll = false; });
 

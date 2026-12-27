@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 
+export const TEST_JWT_SECRET = 'test-secret';
 const BACKEND_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 // Every run gets its own database and drops it afterwards. MONGO_URI is not used here on
@@ -67,7 +68,8 @@ const waitUntilReady = async (baseUrl, child, getOutput) => {
 };
 
 // Runs the real server.js against the test database and the fake mailbox.
-export const startApp = async () => {
+// Request paths are relative to basePath, for example '/api/users'.
+export const startApp = async (basePath) => {
   await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 5000 });
   await User.init(); // the unique indexes must exist before the first signup
 
@@ -82,7 +84,7 @@ export const startApp = async () => {
       ...process.env,
       PORT: String(port),
       MONGO_URI,
-      JWT_SECRET: 'test-secret',
+      JWT_SECRET: TEST_JWT_SECRET,
       CLIENT_URL: 'http://localhost:5173',
       RESEND_API_KEY: 're_test',
       RESEND_BASE_URL: mailbox.url,
@@ -111,7 +113,7 @@ export const startApp = async () => {
   }
 
   const request = async (method, path, { body, token } = {}) => {
-    const res = await fetch(`${baseUrl}/api/users${path}`, {
+    const res = await fetch(`${baseUrl}${basePath}${path}`, {
       method,
       headers: {
         'Content-Type': 'application/json',
