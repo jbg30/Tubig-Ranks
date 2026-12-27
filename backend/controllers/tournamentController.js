@@ -218,10 +218,9 @@ const awardTournamentElo = async (tournament) => {
 
 export const createTournament = async (req, res) => {
   try {
-    const { adminId, name, format, seeding } = req.body;
+    const { name, format, seeding } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Only admins can create tournaments' });
     }
 
@@ -234,7 +233,7 @@ export const createTournament = async (req, res) => {
       name,
       format,
       seeding: seeding || 'shuffled',
-      createdBy: adminId,
+      createdBy: req.userId,
       participants: [],
     });
 
@@ -246,7 +245,7 @@ export const createTournament = async (req, res) => {
 
 export const joinTournament = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const { userId } = req;
 
     const tournament = await Tournament.findOne({ status: 'registration' });
     if (!tournament) {
@@ -268,7 +267,7 @@ export const joinTournament = async (req, res) => {
 
 export const leaveTournament = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const { userId } = req;
 
     const tournament = await Tournament.findOne({ status: 'registration' });
     if (!tournament) {
@@ -288,10 +287,7 @@ export const leaveTournament = async (req, res) => {
 
 export const cancelTournament = async (req, res) => {
   try {
-    const { adminId } = req.body;
-
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Only admins can cancel tournaments' });
     }
 
@@ -310,10 +306,7 @@ export const cancelTournament = async (req, res) => {
 
 export const startTournament = async (req, res) => {
   try {
-    const { adminId } = req.body;
-
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Only admins can start tournaments' });
     }
 
@@ -402,10 +395,9 @@ export const getTournamentById = async (req, res) => {
 
 export const reportTournamentMatch = async (req, res) => {
   try {
-    const { adminId, tournamentId, round, matchIndex, bracketType, winnerId } = req.body;
+    const { tournamentId, round, matchIndex, bracketType, winnerId } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Only admins can report tournament results' });
     }
 

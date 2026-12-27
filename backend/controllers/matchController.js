@@ -6,10 +6,11 @@ import Party from '../models/Party.js';
 
 export const reportResult = async (req, res) => {
   try {
-    const { userId, winningTeam } = req.body;
+    const { userId } = req;
+    const { winningTeam } = req.body;
 
-    if (!userId || !winningTeam) {
-      return res.status(400).json({ error: 'userId and winningTeam are required' });
+    if (!winningTeam) {
+      return res.status(400).json({ error: 'winningTeam is required' });
     }
 
     const initialMatch = await Match.findById(req.params.id);
@@ -246,7 +247,13 @@ export const getPlayerStats = async (req, res) => {
 
 export const leaveMatch = async (req, res) => {
   try {
-    const { userId, matchId } = req.body;
+    const { userId } = req;
+    const { matchId } = req.body;
+
+    const match = matchId ? await Match.findById(matchId) : null;
+    if (match && !match.players.some((p) => p.userId.toString() === userId)) {
+      return res.status(403).json({ error: 'You are not part of this match' });
+    }
 
     const user = await User.findById(userId);
     if (user) {
@@ -254,9 +261,8 @@ export const leaveMatch = async (req, res) => {
       await user.save();
     }
 
-    if (matchId) {
-      const match = await Match.findById(matchId);
-      if (match && match.status === 'active') {
+    if (match) {
+      if (match.status === 'active') {
         match.status = 'abandoned';
         await match.save();
 
@@ -279,7 +285,8 @@ export const leaveMatch = async (req, res) => {
 
 export const createChallengeMatch = async (req, res) => {
   try {
-    const { challengerId, opponentId } = req.body;
+    const challengerId = req.userId;
+    const { opponentId } = req.body;
 
     const party = await Party.findOne({
       status: 'active',

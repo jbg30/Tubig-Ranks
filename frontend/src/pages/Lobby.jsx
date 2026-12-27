@@ -67,7 +67,7 @@ export default function Lobby() {
 
   const interval = setInterval(async () => {
     try {
-      const res = await fetch(`${API}/api/matches`);
+      const res = await authFetch(`${API}/api/matches`);
       const matches = await res.json();
       const myMatch = matches.find((m) =>
         m.status === 'active' && m.players.some((p) => (p.userId?._id || p.userId) === user._id)
@@ -109,7 +109,7 @@ export default function Lobby() {
 
   const fetchOnlineUsers = async () => {
     try {
-      const res = await fetch(`${API}/api/online-users`);
+      const res = await authFetch(`${API}/api/online-users`);
       const data = await res.json();
       if (res.ok) setOnlineUserIds(data.onlineUserIds);
     } catch (err) {
@@ -119,7 +119,7 @@ export default function Lobby() {
 
   const fetchFriends = async () => {
     try {
-      const res = await fetch(`${API}/api/friends/${user._id}`);
+      const res = await authFetch(`${API}/api/friends/${user._id}`);
       const data = await res.json();
       if (res.ok) setFriends(data);
     } catch (err) {
@@ -129,7 +129,7 @@ export default function Lobby() {
 
   const fetchPendingRequests = async () => {
     try {
-      const res = await fetch(`${API}/api/friends/${user._id}/pending`);
+      const res = await authFetch(`${API}/api/friends/${user._id}/pending`);
       const data = await res.json();
       if (res.ok) setPendingRequests(data);
     } catch (err) {
@@ -139,7 +139,7 @@ export default function Lobby() {
 
   const fetchParty = async () => {
     try {
-      const res = await fetch(`${API}/api/party/${user._id}`);
+      const res = await authFetch(`${API}/api/party/${user._id}`);
       const data = await res.json();
       if (res.ok) setParty(data);
     } catch (err) {
@@ -256,7 +256,7 @@ export default function Lobby() {
 
   const fetchTournament = async () => {
     try {
-      const res = await fetch(`${API}/api/tournament/current`);
+      const res = await authFetch(`${API}/api/tournament/current`);
       const data = await res.json();
       if (res.ok) setTournament(data);
     } catch (err) {

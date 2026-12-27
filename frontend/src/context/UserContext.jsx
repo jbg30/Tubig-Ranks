@@ -72,7 +72,7 @@ export function UserProvider({ children }) {
   const refreshUser = async () => {
     if (!user?._id) return;
     try {
-      const res = await fetch(`${API}/api/users/${user._id}`);
+      const res = await authFetch(`${API}/api/users/${user._id}`);
       const data = await res.json();
       if (res.ok) {
         const updated = { ...data, token: user.token, needsEmailLink: !data.email };

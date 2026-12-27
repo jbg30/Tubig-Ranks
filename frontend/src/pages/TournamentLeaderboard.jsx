@@ -1,4 +1,4 @@
-import API from '../api.js';
+import API, { authFetch } from '../api.js';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getRank } from '../utils/ranks';
@@ -35,7 +35,7 @@ export default function TournamentLeaderboard() {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        const res = await fetch(`${API}/api/tournament/leaderboard`);
+        const res = await authFetch(`${API}/api/tournament/leaderboard`);
         const data = await res.json();
         if (res.ok) setPlayers(data);
         else setError(data.error || 'Could not load leaderboard');

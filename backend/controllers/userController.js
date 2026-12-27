@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import User from '../models/User.js';
+import User, { OWNER_SELECT } from '../models/User.js';
 import Friendship from '../models/Friendship.js';
 import Party from '../models/Party.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../utils/email.js';
@@ -64,9 +64,8 @@ export const registerUser = async (req, res) => {
       console.error('Failed to send verification email:', emailError.message);
     }
 
-    const { password: _, emailVerifyTokenHash, passwordResetTokenHash, ...userWithoutPassword } = user.toObject();
     const token = signToken(user._id);
-    res.status(201).json({ ...userWithoutPassword, token });
+    res.status(201).json({ ...user.toOwnerJSON(), token });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -82,7 +81,7 @@ export const loginUser = async (req, res) => {
 
     const user = await User.findOne({
       username: { $regex: `^${username}$`, $options: 'i' },
-    });
+    }).select(`+password ${OWNER_SELECT}`);
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
@@ -92,9 +91,8 @@ export const loginUser = async (req, res) => {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    const { password: _, emailVerifyTokenHash, passwordResetTokenHash, ...userWithoutPassword } = user.toObject();
     const token = signToken(user._id);
-    res.status(200).json({ ...userWithoutPassword, token, needsEmailLink: !user.email });
+    res.status(200).json({ ...user.toOwnerJSON(), token, needsEmailLink: !user.email });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -102,7 +100,7 @@ export const loginUser = async (req, res) => {
 
 export const getUsers = async (req, res) => {
   try {
-    const users = await User.find({ isDeleted: { $ne: true } }).select('-password');
+    const users = await User.find({ isDeleted: { $ne: true } });
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -111,11 +109,13 @@ export const getUsers = async (req, res) => {
 
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const isSelf = req.params.id === req.userId;
+    const user = await User.findById(req.params.id).select(isSelf ? OWNER_SELECT : '');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.status(200).json(user);
+    // The frontend refreshes the logged-in user from here and needs their email and admin flag.
+    res.status(200).json(isSelf ? user.toOwnerJSON() : user);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -123,7 +123,8 @@ export const getUserById = async (req, res) => {
 
 export const updateUsername = async (req, res) => {
   try {
-    const { userId, newUsername } = req.body;
+    const { userId } = req;
+    const { newUsername } = req.body;
 
     if (!newUsername) {
       return res.status(400).json({ error: 'New username is required' });
@@ -140,9 +141,12 @@ export const updateUsername = async (req, res) => {
       userId,
       { username: newUsername },
       { new: true }
-    ).select('-password');
+    ).select(OWNER_SELECT);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
 
-    res.status(200).json(user);
+    res.status(200).json(user.toOwnerJSON());
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -150,9 +154,9 @@ export const updateUsername = async (req, res) => {
 
 export const updatePassword = async (req, res) => {
   try {
-    const { userId, currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
 
-    const user = await User.findById(userId);
+    const user = await User.findById(req.userId).select('+password');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -174,7 +178,7 @@ export const updatePassword = async (req, res) => {
 
 export const deleteAccount = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const { userId } = req;
 
     const user = await User.findById(userId);
     if (!user) {
@@ -209,14 +213,11 @@ export const deleteAccount = async (req, res) => {
 
 export const getPendingApprovals = async (req, res) => {
   try {
-    const { adminId } = req.params;
-
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
-    const pending = await User.find({ isApproved: false }).select('-password');
+    const pending = await User.find({ isApproved: false });
     res.status(200).json(pending);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -225,10 +226,9 @@ export const getPendingApprovals = async (req, res) => {
 
 export const approveUser = async (req, res) => {
   try {
-    const { adminId, userId } = req.body;
+    const { userId } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -236,7 +236,7 @@ export const approveUser = async (req, res) => {
       userId,
       { isApproved: true },
       { new: true }
-    ).select('-password');
+    );
 
     res.status(200).json(user);
   } catch (error) {
@@ -246,10 +246,9 @@ export const approveUser = async (req, res) => {
 
 export const adminResetPassword = async (req, res) => {
   try {
-    const { adminId, targetUserId, newPassword } = req.body;
+    const { targetUserId, newPassword } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(req.userId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -269,13 +268,13 @@ export const adminResetPassword = async (req, res) => {
 
 export const linkEmail = async (req, res) => {
   try {
-    const { userId, email } = req.body;
+    const { email } = req.body;
 
     if (!email || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
 
-    const user = await User.findById(userId);
+    const user = await User.findById(req.userId).select('+email');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -340,7 +339,7 @@ export const forgotPassword = async (req, res) => {
       return res.status(400).json({ error: 'Email is required' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+email');
     // Always respond 200 regardless of whether the account exists, to avoid leaking which emails are registered.
     if (!user) {
       return res.status(200).json({ status: 'sent' });

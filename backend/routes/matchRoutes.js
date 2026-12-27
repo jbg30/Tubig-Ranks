@@ -5,12 +5,12 @@ import { protect } from '../middleware/auth.js';
 const router = express.Router();
 
 router.post('/', protect, createMatch);
-router.get('/', getMatches);
-router.get('/:id', getMatchById);
+router.get('/', protect, getMatches);
+router.get('/:id', protect, getMatchById);
 router.post('/leave', protect, leaveMatch);
 router.post('/:id/result', protect, reportResult);
-router.get('/history/:userId', getMatchHistory);
-router.get('/stats/:userId', getPlayerStats);
+router.get('/history/:userId', protect, getMatchHistory);
+router.get('/stats/:userId', protect, getPlayerStats);
 router.post('/challenge', protect, createChallengeMatch);
 
 export default router;

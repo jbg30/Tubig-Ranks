@@ -3,7 +3,8 @@ import User from '../models/User.js';
 
 export const sendFriendRequest = async (req, res) => {
   try {
-    const { requesterId, recipientUsername } = req.body;
+    const requesterId = req.userId;
+    const { recipientUsername } = req.body;
 
     const recipient = await User.findOne({ username: recipientUsername });
     if (!recipient) {
@@ -44,6 +45,9 @@ export const respondToFriendRequest = async (req, res) => {
     if (!friendship) {
       return res.status(404).json({ error: 'Friend request not found' });
     }
+    if (friendship.recipient.toString() !== req.userId) {
+      return res.status(403).json({ error: 'This friend request was not sent to you' });
+    }
 
     friendship.status = accept ? 'accepted' : 'declined';
     await friendship.save();
@@ -57,6 +61,9 @@ export const respondToFriendRequest = async (req, res) => {
 export const getFriends = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (userId !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
 
     const friendships = await Friendship.find({
       status: 'accepted',
@@ -76,6 +83,9 @@ export const getFriends = async (req, res) => {
 export const getPendingRequests = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (userId !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
 
     const pending = await Friendship.find({
       recipient: userId,
@@ -90,7 +100,8 @@ export const getPendingRequests = async (req, res) => {
 
 export const removeFriend = async (req, res) => {
   try {
-    const { userId, friendId } = req.body;
+    const { userId } = req;
+    const { friendId } = req.body;
 
     await Friendship.findOneAndDelete({
       status: 'accepted',

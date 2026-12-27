@@ -12,8 +12,8 @@ const router = express.Router();
 
 router.post('/request', protect, sendFriendRequest);
 router.post('/respond', protect, respondToFriendRequest);
-router.get('/:userId', getFriends);
-router.get('/:userId/pending', getPendingRequests);
+router.get('/:userId', protect, getFriends);
+router.get('/:userId/pending', protect, getPendingRequests);
 router.post('/remove', protect, removeFriend);
 
 export default router;

@@ -1,4 +1,4 @@
-import API from '../api.js';
+import API, { authFetch } from '../api.js';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
@@ -40,9 +40,9 @@ export default function Profile() {
   const fetchProfile = async () => {
     try {
       const [userRes, statsRes, historyRes] = await Promise.all([
-        fetch(`${API}/api/users/${userId}`),
-        fetch(`${API}/api/matches/stats/${userId}`),
-        fetch(`${API}/api/matches/history/${userId}`),
+        authFetch(`${API}/api/users/${userId}`),
+        authFetch(`${API}/api/matches/stats/${userId}`),
+        authFetch(`${API}/api/matches/history/${userId}`),
       ]);
       setProfileUser(await userRes.json());
       setStats(await statsRes.json());
