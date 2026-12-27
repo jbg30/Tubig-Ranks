@@ -11,6 +11,25 @@ const signToken = (userId) =>
   jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 4;
+const PASSWORD_LENGTH_ERROR = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+const EMAIL_VERIFY_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
+
+// Usernames and emails are stored trimmed, so they have to be trimmed before they are
+// checked too. Anything that isn't text counts as missing.
+const cleanText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const isValidPassword = (value) => typeof value === 'string' && value.length >= MIN_PASSWORD_LENGTH;
+
+// Two requests can both pass the "already taken" check; the unique index stops the second.
+const sendError = (res, error) => {
+  if (error.code === 11000) {
+    const message = error.keyPattern?.email ? 'Email already in use' : 'Username already taken';
+    return res.status(409).json({ error: message });
+  }
+  return res.status(500).json({ error: error.message });
+};
 
 // Matches a whole username in any letter case. Special characters are escaped so
 // they are compared as plain text, not as a pattern.
@@ -24,8 +43,19 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
 const createEmailVerifyToken = (user) => {
   const rawToken = crypto.randomBytes(32).toString('hex');
   user.emailVerifyTokenHash = hashToken(rawToken);
-  user.emailVerifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  user.emailVerifyExpires = new Date(Date.now() + EMAIL_VERIFY_LIFETIME_MS);
   return rawToken;
+};
+
+// Returns whether the email went out. The account change is kept either way.
+const deliverVerificationEmail = async (user, rawToken) => {
+  try {
+    await sendVerificationEmail(user.email, `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`);
+    return true;
+  } catch (emailError) {
+    console.error('Failed to send verification email:', emailError.message);
+    return false;
+  }
 };
 
 const createPasswordResetToken = (user) => {
@@ -37,7 +67,9 @@ const createPasswordResetToken = (user) => {
 
 export const registerUser = async (req, res) => {
   try {
-    const { username, password, email } = req.body;
+    const { password } = req.body;
+    const username = cleanText(req.body.username);
+    const email = cleanText(req.body.email);
 
     if (!username || !password || !email) {
       return res.status(400).json({ error: 'Username, password, and email are required' });
@@ -45,6 +77,10 @@ export const registerUser = async (req, res) => {
 
     if (!EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ error: PASSWORD_LENGTH_ERROR });
     }
 
     const existingUser = await User.findOne({
@@ -64,25 +100,21 @@ export const registerUser = async (req, res) => {
 
     const rawToken = createEmailVerifyToken(user);
     await user.save();
-    const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
-    try {
-      await sendVerificationEmail(user.email, verifyUrl);
-    } catch (emailError) {
-      console.error('Failed to send verification email:', emailError.message);
-    }
+    await deliverVerificationEmail(user, rawToken);
 
     const token = signToken(user._id);
     res.status(201).json({ ...user.toOwnerJSON(), token });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };
 
 export const loginUser = async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { password } = req.body;
+    const username = cleanText(req.body.username);
 
-    if (!username || !password) {
+    if (!username || !password || typeof password !== 'string') {
       return res.status(400).json({ error: 'Username and password are required' });
     }
 
@@ -131,7 +163,7 @@ export const getUserById = async (req, res) => {
 export const updateUsername = async (req, res) => {
   try {
     const userId = req.userId;
-    const { newUsername } = req.body;
+    const newUsername = cleanText(req.body.newUsername);
 
     if (!newUsername) {
       return res.status(400).json({ error: 'New username is required' });
@@ -155,7 +187,7 @@ export const updateUsername = async (req, res) => {
 
     res.status(200).json(user.toOwnerJSON());
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
   }
 };
 
@@ -164,6 +196,13 @@ export const updatePassword = async (req, res) => {
     const userId = req.userId;
     const { currentPassword, newPassword } = req.body;
 
+    if (!currentPassword || typeof currentPassword !== 'string') {
+      return res.status(400).json({ error: 'Current password is required' });
+    }
+    if (!isValidPassword(newPassword)) {
+      return res.status(400).json({ error: PASSWORD_LENGTH_ERROR });
+    }
+
     const user = await User.findById(userId).select('+password');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -171,7 +210,8 @@ export const updatePassword = async (req, res) => {
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+      // Not 401: the frontend treats that as an expired session and logs the user out.
+      return res.status(400).json({ error: 'Current password is incorrect' });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -264,8 +304,8 @@ export const adminResetPassword = async (req, res) => {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
-    if (!newPassword || newPassword.length < 4) {
-      return res.status(400).json({ error: 'New password must be provided' });
+    if (!isValidPassword(newPassword)) {
+      return res.status(400).json({ error: PASSWORD_LENGTH_ERROR });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -281,9 +321,9 @@ export const adminResetPassword = async (req, res) => {
 export const linkEmail = async (req, res) => {
   try {
     const userId = req.userId;
-    const { email } = req.body;
+    const email = cleanText(req.body.email);
 
-    if (!email || !EMAIL_REGEX.test(email)) {
+    if (!EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
 
@@ -303,17 +343,88 @@ export const linkEmail = async (req, res) => {
     user.email = email;
     const rawToken = createEmailVerifyToken(user);
     await user.save();
+    const emailSent = await deliverVerificationEmail(user, rawToken);
 
-    const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
-    try {
-      await sendVerificationEmail(user.email, verifyUrl);
-    } catch (emailError) {
-      console.error('Failed to send verification email:', emailError.message);
+    res.status(200).json({ status: 'linked', emailSent });
+  } catch (error) {
+    sendError(res, error);
+  }
+};
+
+export const updateEmail = async (req, res) => {
+  try {
+    const { currentPassword } = req.body;
+    const newEmail = cleanText(req.body.newEmail).toLowerCase();
+
+    if (!EMAIL_REGEX.test(newEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    if (!currentPassword || typeof currentPassword !== 'string') {
+      return res.status(400).json({ error: 'Current password is required' });
     }
 
-    res.status(200).json({ status: 'linked' });
+    const user = await User.findById(req.userId).select(`+password ${OWNER_SELECT}`);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // The email can reset the password, so a borrowed session must not be enough to change it.
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Current password is incorrect' });
+    }
+
+    if (newEmail === user.email) {
+      return res.status(400).json({ error: 'That is already your email' });
+    }
+
+    const existingEmail = await User.findOne({ email: newEmail });
+    if (existingEmail) {
+      return res.status(409).json({ error: 'Email already in use' });
+    }
+
+    user.email = newEmail;
+    user.emailVerified = false;
+    // Reset links already sent to the old address must stop working.
+    user.passwordResetTokenHash = null;
+    user.passwordResetExpires = null;
+    const rawToken = createEmailVerifyToken(user);
+    await user.save();
+    const emailSent = await deliverVerificationEmail(user, rawToken);
+
+    res.status(200).json({ ...user.toOwnerJSON(), emailSent });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error);
+  }
+};
+
+export const resendVerification = async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select(`+emailVerifyExpires ${OWNER_SELECT}`);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (!user.email) {
+      return res.status(400).json({ error: 'No email on this account' });
+    }
+    if (user.emailVerified) {
+      return res.status(400).json({ error: 'Email is already verified' });
+    }
+
+    const lastSentAt = user.emailVerifyExpires
+      ? user.emailVerifyExpires.getTime() - EMAIL_VERIFY_LIFETIME_MS
+      : 0;
+    if (Date.now() - lastSentAt < EMAIL_RESEND_COOLDOWN_MS) {
+      return res.status(429).json({ error: 'Please wait a minute before sending another email' });
+    }
+
+    const rawToken = createEmailVerifyToken(user);
+    await user.save();
+    const emailSent = await deliverVerificationEmail(user, rawToken);
+
+    res.status(200).json({ emailSent });
+  } catch (error) {
+    sendError(res, error);
   }
 };
 
@@ -347,7 +458,7 @@ export const verifyEmail = async (req, res) => {
 
 export const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = cleanText(req.body.email);
     if (!email) {
       return res.status(400).json({ error: 'Email is required' });
     }
@@ -363,7 +474,7 @@ export const forgotPassword = async (req, res) => {
 
     const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${rawToken}`;
     try {
-      await sendPasswordResetEmail(user.email, resetUrl);
+      await sendPasswordResetEmail(user.email, resetUrl, user.username);
     } catch (emailError) {
       console.error('Failed to send password reset email:', emailError.message);
     }
@@ -377,7 +488,7 @@ export const forgotPassword = async (req, res) => {
 export const resetPassword = async (req, res) => {
   try {
     const { token, newPassword } = req.body;
-    if (!token || !newPassword || newPassword.length < 4) {
+    if (!token || !isValidPassword(newPassword)) {
       return res.status(400).json({ error: 'Token and a valid new password are required' });
     }
 

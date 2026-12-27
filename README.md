@@ -30,7 +30,7 @@ The project focuses on building backend systems for player rankings, matchmaking
 
   * Username and password login with bcrypt-hashed passwords
   * JWT-based sessions, checked by Express middleware on protected routes
-  * Email verification and password reset
+  * Email verification and password reset, with the email shown and changeable in Settings
 
 * **Friends and Online Status**
 

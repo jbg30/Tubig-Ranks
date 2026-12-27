@@ -66,7 +66,7 @@ export function UserProvider({ children }) {
     }
     localStorage.removeItem('matchmaking_user');
     setUser(null);
-    socket.emit();
+    socket.disconnect();
   };
 
   const refreshUser = async () => {

@@ -1,14 +1,17 @@
 import API, { authFetch } from '../api.js';
 import { useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import tubigLogo from '../assets/Tubig Logo.png';
 import './Register.css';
 
 export default function LinkEmail() {
   const { user, refreshUser, logoutUser } = useUser();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [linked, setLinked] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -32,13 +35,16 @@ export default function LinkEmail() {
         setLoading(false);
         return;
       }
+      setEmailSent(data.emailSent);
+      setLinked(true);
       await refreshUser();
-      setSent(true);
     } catch (err) {
       setError('Could not reach the server');
       setLoading(false);
     }
   };
+
+  if (!user.needsEmailLink && !linked) return <Navigate to="/lobby" replace />;
 
   return (
     <div className="auth-page">
@@ -53,11 +59,22 @@ export default function LinkEmail() {
           </h1>
           <p className="auth-sub">Secure your account</p>
 
-          {sent ? (
-            <p style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.6 }}>
-              Check <strong>{email.trim()}</strong> for a verification link. Once verified you'll
-              be able to use it for password resets.
-            </p>
+          {linked ? (
+            <>
+              <p style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.6 }}>
+                {emailSent ? (
+                  <>Check <strong>{email.trim()}</strong> for a verification link.</>
+                ) : (
+                  <>
+                    <strong>{email.trim()}</strong> is linked, but we couldn't send the verification
+                    email. You can send it again from Settings.
+                  </>
+                )}
+              </p>
+              <button onClick={() => navigate('/lobby')} className="gbtn auth-submit" data-text="CONTINUE">
+                <span className="btn-text">Continue</span>
+              </button>
+            </>
           ) : (
             <>
               <p style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.6, margin: '0 0 1.2rem' }}>
