@@ -221,8 +221,7 @@ export const createTournament = async (req, res) => {
     const adminId = req.userId;
     const { name, format, seeding } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Only admins can create tournaments' });
     }
 
@@ -291,8 +290,7 @@ export const cancelTournament = async (req, res) => {
   try {
     const adminId = req.userId;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Only admins can cancel tournaments' });
     }
 
@@ -313,8 +311,7 @@ export const startTournament = async (req, res) => {
   try {
     const adminId = req.userId;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Only admins can start tournaments' });
     }
 
@@ -406,8 +403,7 @@ export const reportTournamentMatch = async (req, res) => {
     const adminId = req.userId;
     const { tournamentId, round, matchIndex, bracketType, winnerId } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Only admins can report tournament results' });
     }
 

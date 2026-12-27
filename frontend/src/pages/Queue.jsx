@@ -46,11 +46,11 @@ export default function Queue() {
     if (leavingRef.current) return;
     try {
       await authFetch(`${API}/api/queue/heartbeat`, { method: 'POST', body: JSON.stringify({ userId: user._id }) });
-      const res = await fetch(`${API}/api/queue/status`);
+      const res = await authFetch(`${API}/api/queue/status`);
       const data = await res.json();
       const stillQueued = data.queue.find((entry) => entry.userId === user._id || entry.partyMemberIds?.includes(user._id));
       if (!stillQueued) {
-        const matchesRes = await fetch(`${API}/api/matches`);
+        const matchesRes = await authFetch(`${API}/api/matches`);
         const matches = await matchesRes.json();
         const myMatch = matches.find((m) => m.status === 'active' && m.players.some((p) => p.userId === user._id || p.userId?._id === user._id));
         if (myMatch) { matchFoundRef.current = true; clearInterval(pollRef.current); navigate(`/match/${myMatch._id}`); }

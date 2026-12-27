@@ -49,6 +49,10 @@ export const respondToPartyInvite = async (req, res) => {
       return res.status(403).json({ error: 'This party invite is not for you' });
     }
 
+    if (party.status !== 'pending') {
+      return res.status(409).json({ error: 'This party invite was already accepted' });
+    }
+
     if (!accept) {
       await Party.findByIdAndDelete(partyId);
       return res.status(200).json({ status: 'declined' });
@@ -72,6 +76,9 @@ export const respondToPartyInvite = async (req, res) => {
 export const getMyParty = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (userId !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
 
     const party = await Party.findOne({
       status: { $in: ['pending', 'active'] },

@@ -48,7 +48,7 @@ export default function Match() {
 
   const fetchMatch = async () => {
     try {
-      const res = await fetch(`${API}/api/matches/${id}`);
+      const res = await authFetch(`${API}/api/matches/${id}`);
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'Match not found'); setLoading(false); return; }
       setMatch(data);
@@ -59,7 +59,7 @@ export default function Match() {
   const checkMatchStatus = async () => {
     if (leavingRef.current) return;
     try {
-      const res = await fetch(`${API}/api/matches/${id}`);
+      const res = await authFetch(`${API}/api/matches/${id}`);
       const data = await res.json();
       if (data.status === 'abandoned') { clearInterval(pollRef.current); setMatch(data); setAbandoned(true); }
       else if (data.status === 'completed') { clearInterval(pollRef.current); setMatch(data); }

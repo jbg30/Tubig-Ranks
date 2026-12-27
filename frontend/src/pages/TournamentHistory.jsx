@@ -1,4 +1,4 @@
-import API from '../api.js';
+import API, { authFetch } from '../api.js';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import TopNav from '../components/TopNav';
@@ -35,7 +35,7 @@ export default function TournamentHistory() {
 
   const fetchTournaments = async () => {
     try {
-      const res = await fetch(`${API}/api/tournament/all`);
+      const res = await authFetch(`${API}/api/tournament/all`);
       const data = await res.json();
       if (res.ok) setTournaments(data);
       else setError(data.error || 'Could not load tournaments');

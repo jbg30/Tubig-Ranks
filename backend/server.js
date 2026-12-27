@@ -10,6 +10,7 @@ import queueRoutes from './routes/queueRoutes.js';
 import friendRoutes from './routes/friendRoutes.js';
 import partyRoutes from './routes/partyRoutes.js';
 import tournamentRoutes from './routes/tournamentRoutes.js';
+import { protect } from './middleware/auth.js';
 
 dotenv.config();
 connectDB();
@@ -58,7 +59,7 @@ io.on('connection', (socket) => {
   });
 });
 
-app.get('/api/online-users', (req, res) => {
+app.get('/api/online-users', protect, (req, res) => {
   res.json({ onlineUserIds: Array.from(onlineUsers.keys()) });
 });
 

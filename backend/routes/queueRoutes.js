@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.post('/join', protect, joinQueue);
 router.post('/leave', protect, leaveQueue);
-router.get('/status', getQueueStatus);
+router.get('/status', protect, getQueueStatus);
 router.post('/heartbeat', protect, heartbeat);
 router.post('/join-party', protect, joinQueueAsParty);
 

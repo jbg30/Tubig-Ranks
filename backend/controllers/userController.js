@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import User from '../models/User.js';
+import User, { OWNER_SELECT } from '../models/User.js';
 import Friendship from '../models/Friendship.js';
 import Party from '../models/Party.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../utils/email.js';
@@ -64,9 +64,8 @@ export const registerUser = async (req, res) => {
       console.error('Failed to send verification email:', emailError.message);
     }
 
-    const { password: _, emailVerifyTokenHash, passwordResetTokenHash, ...userWithoutPassword } = user.toObject();
     const token = signToken(user._id);
-    res.status(201).json({ ...userWithoutPassword, token });
+    res.status(201).json({ ...user.toOwnerJSON(), token });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -82,7 +81,7 @@ export const loginUser = async (req, res) => {
 
     const user = await User.findOne({
       username: { $regex: `^${username}$`, $options: 'i' },
-    }).select('+password +email');
+    }).select(`+password ${OWNER_SELECT}`);
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
@@ -92,9 +91,8 @@ export const loginUser = async (req, res) => {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    const { password: _, emailVerifyTokenHash, passwordResetTokenHash, ...userWithoutPassword } = user.toObject();
     const token = signToken(user._id);
-    res.status(200).json({ ...userWithoutPassword, token, needsEmailLink: !user.email });
+    res.status(200).json({ ...user.toOwnerJSON(), token, needsEmailLink: !user.email });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -102,7 +100,7 @@ export const loginUser = async (req, res) => {
 
 export const getUsers = async (req, res) => {
   try {
-    const users = await User.find({ isDeleted: { $ne: true } }).select('-password');
+    const users = await User.find({ isDeleted: { $ne: true } });
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -111,12 +109,13 @@ export const getUsers = async (req, res) => {
 
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('+email');
+    const isSelf = req.params.id === req.userId;
+    const user = await User.findById(req.params.id).select(isSelf ? OWNER_SELECT : '');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    // Public endpoint: say whether an email is linked (the frontend checks this) but never the address.
-    res.status(200).json({ ...user.toObject(), email: Boolean(user.email) });
+    // The frontend refreshes the logged-in user from here and needs their email and admin flag.
+    res.status(200).json(isSelf ? user.toOwnerJSON() : user);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -142,9 +141,12 @@ export const updateUsername = async (req, res) => {
       userId,
       { username: newUsername },
       { new: true }
-    ).select('-password');
+    ).select(OWNER_SELECT);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
 
-    res.status(200).json(user);
+    res.status(200).json(user.toOwnerJSON());
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -214,12 +216,11 @@ export const getPendingApprovals = async (req, res) => {
   try {
     const adminId = req.userId;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
-    const pending = await User.find({ isApproved: false }).select('-password');
+    const pending = await User.find({ isApproved: false });
     res.status(200).json(pending);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -231,8 +232,7 @@ export const approveUser = async (req, res) => {
     const adminId = req.userId;
     const { userId } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -240,7 +240,7 @@ export const approveUser = async (req, res) => {
       userId,
       { isApproved: true },
       { new: true }
-    ).select('-password');
+    );
 
     res.status(200).json(user);
   } catch (error) {
@@ -253,8 +253,7 @@ export const adminResetPassword = async (req, res) => {
     const adminId = req.userId;
     const { targetUserId, newPassword } = req.body;
 
-    const admin = await User.findById(adminId);
-    if (!admin?.isAdmin) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 

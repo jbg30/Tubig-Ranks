@@ -31,7 +31,7 @@ export default function Tournament() {
       const url = id
         ? `${API}/api/tournament/${id}`
         : `${API}/api/tournament/current`;
-      const res = await fetch(url);
+      const res = await authFetch(url);
       const data = await res.json();
       if (res.ok) setTournament(data);
       setLoading(false);

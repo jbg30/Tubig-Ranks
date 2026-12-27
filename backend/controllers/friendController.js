@@ -62,6 +62,9 @@ export const respondToFriendRequest = async (req, res) => {
 export const getFriends = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (userId !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
 
     const friendships = await Friendship.find({
       status: 'accepted',
@@ -81,6 +84,9 @@ export const getFriends = async (req, res) => {
 export const getPendingRequests = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (userId !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
 
     const pending = await Friendship.find({
       recipient: userId,

@@ -7,7 +7,7 @@ const router = express.Router();
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 router.get('/', protect, getUsers);
-router.get('/:id', getUserById);
+router.get('/:id', protect, getUserById);
 router.post('/update-username', protect, updateUsername);
 router.post('/update-password', protect, updatePassword);
 router.post('/delete-account', protect, deleteAccount);
