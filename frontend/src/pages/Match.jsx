@@ -110,6 +110,11 @@ export default function Match() {
   const teamA = match.players.filter((p) => p.team === 'A');
   const teamB = match.players.filter((p) => p.team === 'B');
   const myTeam = match.players.find((p) => p.userId._id === user._id)?.team;
+  // Each team reports once, so a teammate's report counts for this player too.
+  const teamReport = match.reports?.find((r) =>
+    match.players.some((p) => p.team === myTeam && p.userId._id === r.reportedBy)
+  );
+  const reportedWinner = reportedTeam || teamReport?.winningTeam;
   const completed = match.status === 'completed';
   const disputed = match.status === 'disputed';
   const won = completed && match.winningTeam === myTeam;
@@ -232,9 +237,9 @@ export default function Match() {
           {!completed && !abandoned && !disputed && (
             <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', padding: '20px 24px', textAlign: 'center' }}>
               <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--sub)', marginBottom: 16 }}>
-                {reportedTeam ? `Waiting for confirmation... (you reported Team ${reportedTeam})` : 'Report Result'}
+                {reportedWinner ? `Waiting for the other team... (your team reported Team ${reportedWinner} won)` : 'Report Result'}
               </div>
-              {!reportedTeam && (
+              {!reportedWinner && (
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
                   {['A', 'B'].map((team) => (
                     <button
