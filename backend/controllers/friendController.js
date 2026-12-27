@@ -3,7 +3,8 @@ import User from '../models/User.js';
 
 export const sendFriendRequest = async (req, res) => {
   try {
-    const { requesterId, recipientUsername } = req.body;
+    const requesterId = req.userId;
+    const { recipientUsername } = req.body;
 
     const recipient = await User.findOne({ username: recipientUsername });
     if (!recipient) {
@@ -90,7 +91,8 @@ export const getPendingRequests = async (req, res) => {
 
 export const removeFriend = async (req, res) => {
   try {
-    const { userId, friendId } = req.body;
+    const userId = req.userId;
+    const { friendId } = req.body;
 
     await Friendship.findOneAndDelete({
       status: 'accepted',

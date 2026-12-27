@@ -123,7 +123,8 @@ export const getUserById = async (req, res) => {
 
 export const updateUsername = async (req, res) => {
   try {
-    const { userId, newUsername } = req.body;
+    const userId = req.userId;
+    const { newUsername } = req.body;
 
     if (!newUsername) {
       return res.status(400).json({ error: 'New username is required' });
@@ -150,7 +151,8 @@ export const updateUsername = async (req, res) => {
 
 export const updatePassword = async (req, res) => {
   try {
-    const { userId, currentPassword, newPassword } = req.body;
+    const userId = req.userId;
+    const { currentPassword, newPassword } = req.body;
 
     const user = await User.findById(userId);
     if (!user) {
@@ -174,7 +176,7 @@ export const updatePassword = async (req, res) => {
 
 export const deleteAccount = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const user = await User.findById(userId);
     if (!user) {
@@ -209,7 +211,7 @@ export const deleteAccount = async (req, res) => {
 
 export const getPendingApprovals = async (req, res) => {
   try {
-    const { adminId } = req.params;
+    const adminId = req.userId;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -225,7 +227,8 @@ export const getPendingApprovals = async (req, res) => {
 
 export const approveUser = async (req, res) => {
   try {
-    const { adminId, userId } = req.body;
+    const adminId = req.userId;
+    const { userId } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -246,7 +249,8 @@ export const approveUser = async (req, res) => {
 
 export const adminResetPassword = async (req, res) => {
   try {
-    const { adminId, targetUserId, newPassword } = req.body;
+    const adminId = req.userId;
+    const { targetUserId, newPassword } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -269,7 +273,8 @@ export const adminResetPassword = async (req, res) => {
 
 export const linkEmail = async (req, res) => {
   try {
-    const { userId, email } = req.body;
+    const userId = req.userId;
+    const { email } = req.body;
 
     if (!email || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });

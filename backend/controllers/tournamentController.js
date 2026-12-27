@@ -218,7 +218,8 @@ const awardTournamentElo = async (tournament) => {
 
 export const createTournament = async (req, res) => {
   try {
-    const { adminId, name, format, seeding } = req.body;
+    const adminId = req.userId;
+    const { name, format, seeding } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -246,7 +247,7 @@ export const createTournament = async (req, res) => {
 
 export const joinTournament = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const tournament = await Tournament.findOne({ status: 'registration' });
     if (!tournament) {
@@ -268,7 +269,7 @@ export const joinTournament = async (req, res) => {
 
 export const leaveTournament = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const tournament = await Tournament.findOne({ status: 'registration' });
     if (!tournament) {
@@ -288,7 +289,7 @@ export const leaveTournament = async (req, res) => {
 
 export const cancelTournament = async (req, res) => {
   try {
-    const { adminId } = req.body;
+    const adminId = req.userId;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -310,7 +311,7 @@ export const cancelTournament = async (req, res) => {
 
 export const startTournament = async (req, res) => {
   try {
-    const { adminId } = req.body;
+    const adminId = req.userId;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {
@@ -402,7 +403,8 @@ export const getTournamentById = async (req, res) => {
 
 export const reportTournamentMatch = async (req, res) => {
   try {
-    const { adminId, tournamentId, round, matchIndex, bracketType, winnerId } = req.body;
+    const adminId = req.userId;
+    const { tournamentId, round, matchIndex, bracketType, winnerId } = req.body;
 
     const admin = await User.findById(adminId);
     if (!admin?.isAdmin) {

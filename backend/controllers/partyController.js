@@ -4,7 +4,8 @@ import { removePartyFromQueue } from './queueController.js';
 
 export const invitePartyMember = async (req, res) => {
   try {
-    const { leaderId, friendId } = req.body;
+    const leaderId = req.userId;
+    const { friendId } = req.body;
 
     const existingParty = await Party.findOne({
       status: { $in: ['pending', 'active'] },
@@ -36,11 +37,16 @@ export const invitePartyMember = async (req, res) => {
 
 export const respondToPartyInvite = async (req, res) => {
   try {
-    const { partyId, userId, accept } = req.body;
+    const userId = req.userId;
+    const { partyId, accept } = req.body;
 
     const party = await Party.findById(partyId);
     if (!party) {
       return res.status(404).json({ error: 'Party invite not found' });
+    }
+
+    if (party.invitedFriendId?.toString() !== userId) {
+      return res.status(403).json({ error: 'This party invite is not for you' });
     }
 
     if (!accept) {
@@ -80,7 +86,7 @@ export const getMyParty = async (req, res) => {
 
 export const leaveParty = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const party = await Party.findOne({
       $or: [{ leader: userId }, { members: userId }, { invitedFriendId: userId }],

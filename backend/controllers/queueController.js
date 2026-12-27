@@ -65,10 +65,11 @@ const findExactCombination = (entries, target, start = 0, current = [], usedUser
 export const joinQueue = async (req, res) => {
   try {
     await removeStaleEntries();
-    const { userId, mode } = req.body;
+    const userId = req.userId;
+    const { mode } = req.body;
 
-    if (!userId || !mode) {
-      return res.status(400).json({ error: 'userId and mode are required' });
+    if (!mode) {
+      return res.status(400).json({ error: 'mode is required' });
     }
 
     if (!MODE_SIZES[mode]) {
@@ -120,7 +121,7 @@ export const removeUserFromQueue = (userId) => {
 
 export const leaveQueue = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
 
     const entry = queue.find((e) => e.userId === userId);
     const idsToReset = entry?.partyMemberIds || [userId];
@@ -208,7 +209,7 @@ const removeStaleEntries = async () => {
 
 export const heartbeat = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.userId;
     const entry = queue.find((e) => e.userId === userId);
 
     if (entry) {
@@ -234,7 +235,8 @@ const assignTeams = (matchedEntries) => {
 export const joinQueueAsParty = async (req, res) => {
   try {
     await removeStaleEntries();
-    const { partyId, userId } = req.body;
+    const userId = req.userId;
+    const { partyId } = req.body;
 
     const party = await Party.findById(partyId);
     if (!party || party.status !== 'active') {
