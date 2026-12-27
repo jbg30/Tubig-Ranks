@@ -46,6 +46,10 @@ export const respondToFriendRequest = async (req, res) => {
       return res.status(404).json({ error: 'Friend request not found' });
     }
 
+    if (friendship.recipient.toString() !== req.userId) {
+      return res.status(403).json({ error: 'This friend request is not for you' });
+    }
+
     friendship.status = accept ? 'accepted' : 'declined';
     await friendship.save();
 
