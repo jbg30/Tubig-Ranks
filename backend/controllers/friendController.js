@@ -45,8 +45,9 @@ export const respondToFriendRequest = async (req, res) => {
     if (!friendship) {
       return res.status(404).json({ error: 'Friend request not found' });
     }
+
     if (friendship.recipient.toString() !== req.userId) {
-      return res.status(403).json({ error: 'This friend request was not sent to you' });
+      return res.status(403).json({ error: 'This friend request is not for you' });
     }
 
     friendship.status = accept ? 'accepted' : 'declined';
@@ -100,7 +101,7 @@ export const getPendingRequests = async (req, res) => {
 
 export const removeFriend = async (req, res) => {
   try {
-    const { userId } = req;
+    const userId = req.userId;
     const { friendId } = req.body;
 
     await Friendship.findOneAndDelete({

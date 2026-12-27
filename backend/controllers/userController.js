@@ -123,7 +123,7 @@ export const getUserById = async (req, res) => {
 
 export const updateUsername = async (req, res) => {
   try {
-    const { userId } = req;
+    const userId = req.userId;
     const { newUsername } = req.body;
 
     if (!newUsername) {
@@ -154,9 +154,10 @@ export const updateUsername = async (req, res) => {
 
 export const updatePassword = async (req, res) => {
   try {
+    const userId = req.userId;
     const { currentPassword, newPassword } = req.body;
 
-    const user = await User.findById(req.userId).select('+password');
+    const user = await User.findById(userId).select('+password');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -178,7 +179,7 @@ export const updatePassword = async (req, res) => {
 
 export const deleteAccount = async (req, res) => {
   try {
-    const { userId } = req;
+    const userId = req.userId;
 
     const user = await User.findById(userId);
     if (!user) {
@@ -213,7 +214,9 @@ export const deleteAccount = async (req, res) => {
 
 export const getPendingApprovals = async (req, res) => {
   try {
-    if (!(await User.isAdminId(req.userId))) {
+    const adminId = req.userId;
+
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -226,9 +229,10 @@ export const getPendingApprovals = async (req, res) => {
 
 export const approveUser = async (req, res) => {
   try {
+    const adminId = req.userId;
     const { userId } = req.body;
 
-    if (!(await User.isAdminId(req.userId))) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -246,9 +250,10 @@ export const approveUser = async (req, res) => {
 
 export const adminResetPassword = async (req, res) => {
   try {
+    const adminId = req.userId;
     const { targetUserId, newPassword } = req.body;
 
-    if (!(await User.isAdminId(req.userId))) {
+    if (!(await User.isAdminId(adminId))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -268,13 +273,14 @@ export const adminResetPassword = async (req, res) => {
 
 export const linkEmail = async (req, res) => {
   try {
+    const userId = req.userId;
     const { email } = req.body;
 
     if (!email || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
 
-    const user = await User.findById(req.userId).select('+email');
+    const user = await User.findById(userId).select('+email');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
