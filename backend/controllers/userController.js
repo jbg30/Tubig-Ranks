@@ -12,6 +12,13 @@ const signToken = (userId) =>
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Matches a whole username in any letter case. Special characters are escaped so
+// they are compared as plain text, not as a pattern.
+const matchUsername = (username) => ({
+  $regex: `^${String(username).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+  $options: 'i',
+});
+
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 const createEmailVerifyToken = (user) => {
@@ -41,7 +48,7 @@ export const registerUser = async (req, res) => {
     }
 
     const existingUser = await User.findOne({
-      username: { $regex: `^${username}$`, $options: 'i' },
+      username: matchUsername(username),
     });
     if (existingUser) {
       return res.status(409).json({ error: 'Username already taken' });
@@ -80,7 +87,7 @@ export const loginUser = async (req, res) => {
     }
 
     const user = await User.findOne({
-      username: { $regex: `^${username}$`, $options: 'i' },
+      username: matchUsername(username),
     }).select(`+password ${OWNER_SELECT}`);
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });
@@ -131,7 +138,7 @@ export const updateUsername = async (req, res) => {
     }
 
     const existingUser = await User.findOne({
-      username: { $regex: `^${newUsername}$`, $options: 'i' },
+      username: matchUsername(newUsername),
     });
     if (existingUser && existingUser._id.toString() !== userId) {
       return res.status(409).json({ error: 'Username already taken' });
