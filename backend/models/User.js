@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+// Fields marked select: false are private. They are left out of every query and
+// populate() unless a handler asks for them, e.g. .select('+password').
 const userSchema = new mongoose.Schema({
   username: {
     type: String,
@@ -10,6 +12,7 @@ const userSchema = new mongoose.Schema({
   password: {
     type: String,
     required: true,
+    select: false,
   },
   email: {
     type: String,
@@ -17,6 +20,7 @@ const userSchema = new mongoose.Schema({
     sparse: true, // allows multiple docs with no email while still enforcing uniqueness when present
     trim: true,
     lowercase: true,
+    select: false,
   },
   emailVerified: {
     type: Boolean,
@@ -25,18 +29,22 @@ const userSchema = new mongoose.Schema({
   emailVerifyTokenHash: {
     type: String,
     default: null,
+    select: false,
   },
   emailVerifyExpires: {
     type: Date,
     default: null,
+    select: false,
   },
   passwordResetTokenHash: {
     type: String,
     default: null,
+    select: false,
   },
   passwordResetExpires: {
     type: Date,
     default: null,
+    select: false,
   },
   mmr: {
     type: Number,
