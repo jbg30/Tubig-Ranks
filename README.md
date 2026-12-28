@@ -101,6 +101,36 @@ Socket.IO is only used to track which players are online. Everything else goes t
 
 The backend handles core competitive systems including matchmaking, ranking calculations, tournament management, authentication, and player data.
 
+## Running the Tests
+
+GitHub Actions runs the backend tests and the frontend build on every pull request and on every push to `main`. Pushing a branch and opening a pull request is enough to get a result.
+
+To run them on your own machine, from the project folder:
+
+```bash
+npm --prefix backend install
+npm --prefix backend test
+```
+
+The API tests need MongoDB 8 running on `127.0.0.1:27017` ([install guide](https://www.mongodb.com/docs/manual/administration/install-community/)). To use another server, set `TEST_MONGO_SERVER`, for example `mongodb://127.0.0.1:27018`. Recent macOS builds of MongoDB 8.0 need macOS 15 or newer.
+
+Each run creates its own database and deletes it afterwards. The tests don't use `MONGO_URI`, and no real emails are sent.
+
+The Elo and rank tests don't need MongoDB:
+
+```bash
+node --test backend/test/elo.test.js
+```
+
+To check that the frontend builds:
+
+```bash
+npm --prefix frontend install
+npm --prefix frontend run build
+```
+
+Some match tests use exact point values, so update them when you change K-factors in `backend/utils/ranks.js` on purpose.
+
 ## Project Goals
 
 TubigRanks was built to explore the backend engineering challenges involved in competitive multiplayer systems, including:
