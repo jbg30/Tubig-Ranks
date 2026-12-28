@@ -52,11 +52,11 @@ describe('reporting a 1v1', () => {
     assert.deepEqual(await getMmrs(winner, loser), [1000, 1000]);
 
     assert.deepEqual((await report(matchId, loser, 'A')).body, { status: 'completed', winningTeam: 'A' });
-    assert.deepEqual(await getMmrs(winner, loser), [1035, 983]);
+    assert.deepEqual(await getMmrs(winner, loser), [1025, 990]);
 
     const match = await Match.findById(matchId);
     assert.equal(match.status, 'completed');
-    assert.deepEqual(match.players.map((player) => player.eloChange), [35, -17]);
+    assert.deepEqual(match.players.map((player) => player.eloChange), [25, -10]);
     assert.equal((await User.findById(winner.id)).status, 'idle');
   });
 
@@ -79,7 +79,7 @@ describe('reporting a 1v1', () => {
     assertError(await report(matchId, a, 'A'), 409, 'You already reported a result for this match');
     await report(matchId, b, 'A');
     assertError(await report(matchId, b, 'A'), 400, 'Match is already completed');
-    assert.deepEqual(await getMmrs(a, b), [1035, 983]);
+    assert.deepEqual(await getMmrs(a, b), [1025, 990]);
   });
 
   test('refuses a winner that is not team A or B', async () => {
@@ -97,7 +97,7 @@ describe('reporting a 1v1', () => {
     await Promise.all([report(matchId, a, 'A'), report(matchId, b, 'A')]);
 
     assert.equal((await Match.findById(matchId)).status, 'completed');
-    assert.deepEqual(await getMmrs(a, b), [1035, 983]);
+    assert.deepEqual(await getMmrs(a, b), [1025, 990]);
   });
 });
 
@@ -125,7 +125,7 @@ describe('reporting a 2v2', () => {
     await report(matchId, players[1], 'A');
 
     assert.equal((await report(matchId, players[2], 'A')).body.status, 'completed');
-    assert.deepEqual(await getMmrs(...players), [1045, 1216, 1085, 1085]);
+    assert.deepEqual(await getMmrs(...players), [1032, 1214, 1088, 1088]);
   });
 
   test('takes one report per team when all four arrive together', async () => {
@@ -136,7 +136,7 @@ describe('reporting a 2v2', () => {
     const teamOf = (userId) => match.players.find((player) => player.userId.equals(userId)).team;
     assert.equal(match.status, 'completed');
     assert.deepEqual(match.reports.map((entry) => teamOf(entry.reportedBy)).sort(), ['A', 'B']);
-    assert.deepEqual(await getMmrs(...players), [1045, 1216, 1085, 1085]);
+    assert.deepEqual(await getMmrs(...players), [1032, 1214, 1088, 1088]);
   });
 });
 
@@ -148,9 +148,9 @@ describe('rank and placement', () => {
     await report(matchId, loser, 'A');
 
     const [won, lost] = [await User.findById(winner.id), await User.findById(loser.id)];
-    assert.equal(won.mmr, 1134);
+    assert.equal(won.mmr, 1124);
     assert.deepEqual([won.lastRankChange.from, won.lastRankChange.to], ['Bronze', 'Silver']);
-    assert.equal(lost.mmr, 1082);
+    assert.equal(lost.mmr, 1089);
     assert.equal(lost.lastRankChange?.to ?? null, null);
   });
 
